@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Momoy's Burger</title>
+    
+    <!-- PRELOAD CRÍTICO PARA PERFORMANCE -->
+    <link rel="preload" href="styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" href="carrito.js" as="script">
+    <link rel="preload" href="bootstrap.min.css" as="style">
+    
+    <!-- DNS PREFETCH para recursos externos -->
+    <link rel="dns-prefetch" href="//cdnjs.cloudflare.com">
+    
+    <!-- CSS CRÍTICO INLINE - DARK THEME ENFORCED -->
+    <style>
+        /* CRITICAL CSS - Dark theme only */
+        body { 
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%);
+            color: #9a9a9a;
+            margin: 0;
+            font-weight: 300;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .step-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 32px 20px;
+        }
+        .hidden { display: none !important; }
+        .client-title {
+            color: #f1c40f;
+            font-weight: 700;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+        }
+        .carrito-float { display: none !important; } /* Hidden by default */
+        body.hamburger-menu .carrito-float { display: flex !important; }
+    </style>
+    
+    <!-- CSS Dependencies -->
+    <!-- Usar versión local para evitar bloqueos si no hay internet -->
+    <link href="bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <noscript><link rel="stylesheet" href="styles.css"></noscript>
+    
+    <style>
+        .step-container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            animation: fadeIn 0.5s;
+        }
+        .hidden { display: none !important; }
+        
+        /* Wizard Progress */
+        .wizard-progress {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            gap: 10px;
+        }
+        .wizard-step {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .wizard-step.active { background: #D35400; color: white; transform: scale(1.2); }
+        .wizard-step.completed { background: #27AE60; color: white; }
+        
+        /* Animaciones */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        
+        .status-display { font-size: 2.5rem; font-weight: 800; text-transform: uppercase; margin: 20px 0; letter-spacing: 2px; }
+        .status-IN_KITCHEN { color: #FFC107; animation: pulse 2s infinite; }
+        .status-PREPARING { color: #4FC3F7; }
+        .status-READY { color: #69F0AE; animation: bounce 1s infinite; }
+        .order-id-display { font-size: 5rem; font-weight: 900; text-shadow: 4px 4px 0px rgba(0,0,0,0.3); line-height: 1; }
+    </style>
+</head>
+<body class="fondo">
+    <!-- Wizard Progress -->
+    <div class="wizard-progress" id="wizard-progress" style="display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 999;">
+        <div class="wizard-step" data-step="1">1</div>
+        <div class="wizard-step" data-step="2">2</div>
+        <div class="wizard-step" data-step="3">3</div>
+        <div class="wizard-step" data-step="4">4</div>
+    </div>
+
+    <!-- Carrito Flotante -->
+    <!-- Carrito Flotante — Pill Expandible -->
+<div class="cart-float" id="cart-float" style="display: none;" onclick="window.openCartModal()">
+  <div class="cart-float__icon">
+    <i class="fas fa-shopping-cart"></i>
+    <div class="cart-badge" id="cart-count">0</div>
+  </div>
+  <div class="cart-float__info">
+    <span class="cart-float__items" id="cart-items-label">0 ítems</span>
+    <span class="cart-float__price" id="cart-total-label">$0.00</span>
+  </div>
+</div>
+
+
+    <!-- PASO 1: NOMBRE -->
+    <div id="step-1" class="step-container">
+        <div class="mb-4">
+            <i class="fas fa-hamburger fa-4x text-warning mb-3"></i>
+            <h1 class="client-title" style="font-size: 3rem;">MOMOY'S BURGER</h1>
+            <p class="subtitle">¡Bienvenido!</p>
+        </div>
+        
+        <div class="card p-4 shadow-lg border-0" style="background: rgba(0,0,0,0.3); border-radius: 20px; width: 100%; max-width: 450px; backdrop-filter: blur(10px);">
+            <label class="text-white mb-3 fw-bold h5">¿Cómo te llamas?</label>
+            <input type="text" id="client-name" class="form-control form-control-lg text-center mb-4 rounded-pill" placeholder="Escribe tu nombre aquí" style="height: 60px; font-size: 1.2rem;">
+            <!-- Llamada explícita a window.goToStep -->
+            <button type="button" class="btn-primary-client" onclick="window.goToStep(2)" style="height: 60px; font-size: 1.2rem;">CONTINUAR <i class="fas fa-arrow-right ms-2"></i></button>
+        </div>
+        
+        <button class="btn btn-sm text-white-50 mt-5" onclick="window.abrirLoginStaff()"><i class="fas fa-lock"></i> Acceso Staff</button>
+    </div>
+
+    <!-- PASO 2: SERVICIO -->
+    <div id="step-2" class="step-container hidden">
+        <h1 class="client-title mb-2">¡HOLA <span id="display-name"></span>!</h1>
+        <p class="subtitle mb-5 opacity-75">¿Qué se te antoja hoy?</p>
+        
+        <h3 class="text-warning mb-4 fw-bold">¿DÓNDE COMERÁS?</h3>
+        
+        <div class="d-grid gap-4 col-12 col-md-5 mx-auto">
+            <button class="btn-primary-client" onclick="window.setService('Comer aqui')">
+                <i class="fas fa-utensils me-2"></i> COMER AQUÍ
+            </button>
+            <button class="btn-primary-client" style="background-color: #FFA000 !important;" onclick="window.setService('Para llevar')">
+                <i class="fas fa-shopping-bag me-2"></i> PARA LLEVAR
+            </button>
+        </div>
+        
+        <button class="btn btn-link text-white mt-5 text-decoration-none" onclick="window.goToStep(1)">← Volver</button>
+    </div>
+
+    <!-- PASO 3: MENÚ -->
+    <div id="step-3" class="hidden container-fluid py-4">
+        <div id="menu-grid" class="flex justify-content-between align-items-center p-4">
+            <div class="col-12 text-center text-white py-5">
+                <div class="spinner-border text-warning" role="status"></div>
+                <p class="mt-3">Cargando menú...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- PASO 4: ESTATUS -->
+    <div id="step-status" class="step-container hidden">
+        <p class="text-white-50 mb-2 text-uppercase spacing">Tu número de orden</p>
+        <div class="order-id-display mb-4" id="track-order-id">#0</div>
+        
+        <div class="card bg-dark border-secondary p-4 mb-4" style="width: 100%; max-width: 500px; border-radius: 20px;">
+            <div id="track-status-text" class="status-display status-IN_KITCHEN">ENVIADO</div>
+            <div class="progress mb-3" style="height: 6px; background: rgba(255,255,255,0.1);">
+                <div id="status-bar" class="progress-bar bg-warning" role="progressbar" style="width: 10%"></div>
+            </div>
+            <p class="text-white lead mb-0" id="track-msg">Pasa a pagar a caja para iniciar.</p>
+        </div>
+
+        <p class="text-white-50 small mt-5">No cierres esta ventana para ver el progreso.</p>
+    </div>
+
+    <!-- MODAL PRODUCTO -->
+    <div class="modal fade" id="productModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content bg-white text-dark">
+                <div class="modal-header border-0 pb-0">
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-start pt-0">
+                    <h3 class="text-danger fw-bold mb-1" id="modal-prod-name">Producto</h3>
+                    <p class="text-muted small mb-3" id="modal-prod-desc">Categoria</p>
+                    <input type="hidden" id="modal-prod-id">
+                    
+                    <hr class="opacity-10">
+
+                    <div id="ingredients-section" class="mb-3"></div>
+                    
+                    <div id="extras-section" class="mb-4"></div>
+
+                    <div class="bg-light p-3 rounded-4 d-flex justify-content-between align-items-center">
+                        <label class="fw-bold m-0">Cantidad:</label>
+                        <div class="d-flex align-items-center gap-3">
+                            <button class="btn btn-outline-secondary rounded-circle" style="width: 35px; height: 35px; padding: 0;" onclick="window.adjustQty(-1)"><i class="fas fa-minus"></i></button>
+                            <span id="modal-qty" class="fw-bold fs-4" style="min-width: 30px; text-align: center;">1</span>
+                            <button class="btn btn-outline-secondary rounded-circle" style="width: 35px; height: 35px; padding: 0;" onclick="window.adjustQty(1)"><i class="fas fa-plus"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button class="btn-primary-client" onclick="window.addToCart()">AGREGAR AL PEDIDO</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CARRITO -->
+    <div class="modal fade" id="cartModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-white text-dark">
+                <div class="modal-header" style="background: #D35400; color: white;">
+                    <h5 class="modal-title"><i class="fas fa-shopping-cart me-2"></i>Tu Carrito</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="modal-cart-items" style="max-height: 400px; overflow-y: auto;">
+                    <div class="text-center text-muted py-5" id="empty-cart">
+                        <i class="fas fa-shopping-cart fa-3x mb-3 opacity-50"></i>
+                        <p>Tu carrito está vacío</p>
+                    </div>
+                </div>
+                <div class="modal-footer" style="background: #F9F7F2;">
+                    <div class="w-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h4 class="m-0">Total:</h4>
+                            <h3 class="m-0" style="color: #D35400;">$<span id="cart-total">0</span></h3>
+                        </div>
+                        <button class="btn btn-add w-100" onclick="window.confirmOrder()" id="btn-confirm-order">
+                            <i class="fas fa-check-circle me-2"></i>Confirmar Pedido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL LOGIN STAFF -->
+    <div class="modal fade" id="loginModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 bg-white">
+                <div class="modal-body text-center p-4">
+                    <i class="fas fa-user-shield fa-2x text-dark mb-3"></i>
+                    <h5 class="fw-bold mb-3 text-dark">Acceso Staff</h5>
+                    <input type="text" id="login-user" class="form-control mb-2 text-center bg-light border-0" placeholder="Usuario">
+                    <input type="password" id="login-pass" class="form-control mb-3 text-center bg-light border-0" placeholder="Contraseña">
+                    <button class="btn btn-dark w-100 rounded-pill" onclick="window.login()">Entrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS AL FINAL -->
+    <!-- CARGA ASÍNCRONA DE CSS NO CRÍTICO -->
+    <script>
+        // Cargar styles.css de forma asíncrona después del critical CSS
+        const loadCSS = (href) => {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            document.head.appendChild(link);
+        };
+        
+        // Cargar CSS no crítico después del DOMContentLoaded
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => loadCSS('styles.css'));
+        } else {
+            loadCSS('styles.css');
+        }
+    </script>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Inicialización segura de Socket.io
+        let socket;
+        try {
+            socket = io();
+        } catch (e) {
+            console.warn("Socket.io no disponible (modo offline o error de carga)");
+        }
+
+        // Variables Globales
+        let currentOrder = { cliente: '', tipo: '', items: [], total: 0 };
+        let menuData = [];
+        let tempItem = {};
+        let myOrderId = null;
+        let currentStep = 1;
+
+        // --- FUNCIONES GLOBALES (WINDOW) ---
+
+        window.cancelarPedido = function() {
+            if (!confirm('¿Estás seguro de cancelar el pedido? Se perderán los productos seleccionados.')) return;
+
+            // 1. Cerrar cualquier modal abierto
+            document.querySelectorAll('.modal.show').forEach(el => {
+                const modal = bootstrap.Modal.getInstance(el);
+                if (modal) modal.hide();
+            });
+
+            // 2. Limpiar carrito
+            currentOrder.items = [];
+            updateCart(); // Actualiza UI (badge y total)
+
+            // 3. Redirigir al inicio (Paso 2 si hay nombre, sino Paso 1)
+            window.goToStep(localStorage.getItem('customerName') ? 2 : 1);
+        };
+
+        window.goToStep = function(step) {
+            console.log("Navegando al paso:", step);
+            currentStep = step;
+            updateWizardProgress();
+            
+            if (step === 2) {
+                const nameInput = document.getElementById('client-name');
+                const name = nameInput ? nameInput.value.trim() : '';
+                
+                if (!name) {
+                    alert("Por favor escribe tu nombre");
+                    return;
+                }
+                currentOrder.cliente = name;
+                localStorage.setItem('customerName', name);
+                document.getElementById('display-name').innerText = name.toUpperCase();
+            }
+            
+            // Ocultar todos los pasos
+            document.querySelectorAll('.step-container, #step-3').forEach(el => el.classList.add('hidden'));
+            
+            // Mostrar el paso deseado
+            if(step === 3) {
+                document.getElementById('step-3').classList.remove('hidden');
+                document.getElementById('wizard-progress').style.display = 'flex';
+                document.getElementById('cart-float').style.display = 'flex';
+            } else {
+                const stepEl = document.getElementById(`step-${step}`);
+                if(stepEl) stepEl.classList.remove('hidden');
+                if(step < 3) {
+                    document.getElementById('wizard-progress').style.display = 'none';
+                    document.getElementById('cart-float').style.display = 'none';
+                }
+            }
+            
+            window.scrollTo(0,0);
+        };
+
+        function updateWizardProgress() {
+            document.querySelectorAll('.wizard-step').forEach((el, idx) => {
+                el.classList.remove('active', 'completed');
+                if(idx + 1 < currentStep) el.classList.add('completed');
+                if(idx + 1 === currentStep) el.classList.add('active');
+            });
+        }
+
+        window.setService = function(type) {
+            console.log("Servicio seleccionado:", type);
+            currentOrder.tipo = type;
+            localStorage.setItem('serviceType', type); // Guardar para persistencia
+            const infoEl = document.getElementById('order-info');
+            if(infoEl) infoEl.innerText = `${currentOrder.cliente} • ${type}`;
+            window.goToStep(3);
+        };
+
+        window.openModal = function(p) {
+            // Clonar objeto para no modificar el original del menú
+            tempItem = { ...p, qty: 1, mods: [], extraPrice: 0 };
+            
+            document.getElementById('modal-prod-name').innerText = p.nombre;
+            document.getElementById('modal-qty').innerText = "1";
+            document.getElementById('modal-prod-desc').innerText = p.categoria.toUpperCase();
+
+            // Ingredientes
+            const ingDiv = document.getElementById('ingredients-section');
+            if (p.ingredientes && p.ingredientes.length) {
+                ingDiv.innerHTML = '<label class="fw-bold text-danger mb-2 small text-uppercase">Ingredientes (Desmarcar para quitar):</label>' +
+                    p.ingredientes.map(i => `
+                        <div class="form-check">
+                            <input class="form-check-input border-secondary" type="checkbox" checked value="${i}" id="ing-${i}">
+                            <label class="form-check-label text-dark" for="ing-${i}">${i}</label>
+                        </div>
+                    `).join('');
+            } else ingDiv.innerHTML = '';
+
+            // Extras
+            const extDiv = document.getElementById('extras-section');
+            if (p.adicionales && p.adicionales.length) {
+                extDiv.innerHTML = '<label class="fw-bold text-danger mb-2 small text-uppercase">Extras (Marcar para agregar):</label>' +
+                    p.adicionales.map(e => `
+                        <div class="form-check">
+                            <input class="form-check-input border-secondary" type="checkbox" value="${e.nombre}" data-price="${e.precio}" id="ext-${e.nombre}">
+                            <label class="form-check-label text-dark" for="ext-${e.nombre}">${e.nombre} (+$${e.precio})</label>
+                        </div>
+                    `).join('');
+            } else extDiv.innerHTML = '';
+
+            new bootstrap.Modal(document.getElementById('productModal')).show();
+        };
+        window.addProduct = window.openModal; // Alias para compatibilidad
+
+        window.adjustQty = function(d) {
+            tempItem.qty = Math.max(1, tempItem.qty + d);
+            document.getElementById('modal-qty').innerText = tempItem.qty;
+        };
+
+        window.addToCart = function() {
+            // Procesar ingredientes quitados
+            document.querySelectorAll('#ingredients-section input:not(:checked)').forEach(c => tempItem.mods.push(`Sin ${c.value}`));
+            
+            // Procesar extras agregados
+            document.querySelectorAll('#extras-section input:checked').forEach(c => {
+                tempItem.mods.push(`Extra ${c.value}`);
+                tempItem.extraPrice += parseFloat(c.getAttribute('data-price'));
+            });
+
+            currentOrder.items.push(tempItem);
+            saveCartToStorage(); // Guardar cambios
+            updateCart();
+            
+            const modalEl = document.getElementById('productModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if(modal) modal.hide();
+            
+            // Actualizar UI y animar
+            actualizarContador();
+            animarCarrito();
+        };
+
+        window.openCartModal = function() {
+            renderizarCarrito();
+            new bootstrap.Modal(document.getElementById('cartModal')).show();
+        };
+
+        window.updateCartQty = function(index, delta) {
+            if(currentOrder.items[index]) {
+                currentOrder.items[index].qty += delta;
+                if(currentOrder.items[index].qty <= 0) {
+                    currentOrder.items.splice(index, 1);
+                }
+                saveCartToStorage(); // Guardar cambios
+                updateCart();
+                renderizarCarrito();
+            }
+        };
+
+        window.removeFromCart = function(index) {
+            currentOrder.items.splice(index, 1);
+            saveCartToStorage(); // Guardar cambios
+            updateCart();
+            renderizarCarrito();
+        };
+
+        window.confirmOrder = function() {
+            if(currentOrder.items.length === 0) {
+                alert('Agrega productos al carrito');
+                return;
+            }
+            bootstrap.Modal.getInstance(document.getElementById('cartModal')).hide();
+            window.enviarPedido();
+        };
+
+        function updateCart() {
+            let total = 0;
+            const groups = {};
+            
+            // Agrupar para promociones
+            currentOrder.items.forEach(i => {
+                if(!groups[i.id]) groups[i.id] = { count: 0 };
+                groups[i.id].count += i.qty;
+                total += (i.extraPrice * i.qty);
+            });
+
+            for (const [id, grp] of Object.entries(groups)) {
+                const prod = menuData.find(p => p.id === id);
+                let q = grp.count;
+                if (prod && prod.precios && prod.precios['1']) {
+                    while(q > 0) {
+                        if (q >= 3) { total += (prod.precios['3'] || prod.precios['1']*3); q -= 3; }
+                        else if (q >= 2) { total += (prod.precios['2'] || prod.precios['1']*2); q -= 2; }
+                        else { total += prod.precios['1']; q -= 1; }
+                    }
+                } else if (prod) {
+                    total += prod.precioUnitario * q;
+                }
+            }
+            
+            currentOrder.total = total;
+            
+            const totalQty = currentOrder.items.reduce((sum, i) => sum + i.qty, 0);
+            document.getElementById('cart-count').innerText = totalQty;
+
+            // Actualizar etiquetas del carrito flotante
+            if (document.getElementById('cart-items-label')) document.getElementById('cart-items-label').innerText = `${totalQty} ítems`;
+            if (document.getElementById('cart-total-label')) document.getElementById('cart-total-label').innerText = `$${total.toFixed(2)}`;
+        }
+
+        function renderizarCarrito() {
+            const container = document.getElementById('modal-cart-items');
+            
+            if(currentOrder.items.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-5" id="empty-cart">
+                        <i class="fas fa-shopping-cart fa-3x mb-3 opacity-50"></i>
+                        <p>Tu carrito está vacío</p>
+                    </div>`;
+                document.getElementById('cart-total').innerText = '0';
+                return;
+            }
+            
+            container.innerHTML = '';
+            
+            currentOrder.items.forEach((item, idx) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'cart-item-modern';
+                itemEl.innerHTML = `
+                    <img src="${item.imagen || 'https://via.placeholder.com/60'}" class="cart-item-img">
+                    <div class="cart-item-info">
+                        <div class="fw-bold">${item.nombre}</div>
+                        <div class="text-muted small">$${(item.precioUnitario + item.extraPrice).toFixed(2)}</div>
+                        ${item.mods && item.mods.length ? `<div class="text-danger small">${item.mods.join(', ')}</div>` : ''}
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="qty-selector">
+                            <button class="qty-btn-modern" onclick="window.updateCartQty(${idx}, -1)"><i class="fas fa-minus small"></i></button>
+                            <span class="fw-bold mx-2" style="min-width:20px; text-align:center">${item.qty}</span>
+                            <button class="qty-btn-modern" onclick="window.updateCartQty(${idx}, 1)"><i class="fas fa-plus small"></i></button>
+                        </div>
+                        <button class="btn btn-link text-danger p-0 ms-1" onclick="window.removeFromCart(${idx})">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(itemEl);
+            });
+            
+            document.getElementById('cart-total').innerText = currentOrder.total;
+        }
+
+        // --- PERSISTENCIA (LOCALSTORAGE) ---
+        function saveCartToStorage() {
+            localStorage.setItem('carrito', JSON.stringify(currentOrder.items));
+        }
+
+        function loadCartFromStorage() {
+            const saved = localStorage.getItem('carrito');
+            if (saved) {
+                try {
+                    currentOrder.items = JSON.parse(saved);
+                    updateCart();
+                } catch (e) {
+                    console.error("Error cargando carrito", e);
+                    localStorage.removeItem('carrito');
+                }
+            }
+        }
+
+        window.enviarPedido = async function() {
+            if (currentOrder.items.length === 0) return alert("Agrega algo al carrito primero.");
+            
+            if (confirm(`¿Confirmar orden por $${currentOrder.total}?`)) {
+                try {
+                    const res = await fetch('/api/pedido', {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(currentOrder)
+                    });
+                    
+                    if (res.ok) {
+                        const data = await res.json();
+                        myOrderId = data.numeroOrden;
+                        document.getElementById('track-order-id').innerText = `#${myOrderId}`;
+                        
+                        updateStatusUI('PENDING_PAYMENT');
+                        
+                        // Limpiar carrito al enviar
+                        currentOrder.items = [];
+                        saveCartToStorage();
+                        updateCart();
+
+                        document.querySelectorAll('.step-container, #step-3').forEach(el => el.classList.add('hidden'));
+                        document.getElementById('step-status').classList.remove('hidden');
+                    } else {
+                        alert("Error al enviar pedido");
+                    }
+                } catch(e) { 
+                    console.error(e);
+                    alert("Error de conexión"); 
+                }
+            }
+        };
+
+        window.abrirLoginStaff = function() { 
+            new bootstrap.Modal(document.getElementById('loginModal')).show(); 
+        };
+
+        window.login = async function() {
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+            try {
+                const res = await fetch('/api/login', { 
+                    method:'POST', 
+                    headers:{'Content-Type':'application/json'}, 
+                    body:JSON.stringify({username:u, password:p}) 
+                });
+                
+                const data = await res.json();
+                if(res.ok) {
+                    localStorage.setItem('token', data.access_token);
+                    localStorage.setItem('role', data.role);
+                    window.location.href = '/staff.html';
+                } else {
+                    alert(data.detail || "Error de credenciales");
+                }
+            } catch(e) {
+                console.error(e);
+                alert("Error de conexión");
+            }
+        };
+
+        // --- FUNCIONES INTERNAS ---
+
+        function renderMenu(products) {
+            const container = document.getElementById('menu-grid');
+            if (!products || products.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center text-white"><p>No hay productos disponibles.</p></div>';
+                return;
+            }
+
+            container.innerHTML = products.map(p => {
+                const pString = JSON.stringify(p).replace(/"/g, '&quot;');
+                return `
+                    <div class="product-card-modern" onclick="window.openModal(${pString})">
+                        <div class="product-img-container">
+                            ${p.imagen ? 
+                                `<img src="${p.imagen}" class="product-img-modern" alt="${p.nombre}">` : 
+                                `<div class="product-img-modern" style="background: linear-gradient(135deg, #D35400 0%, #E67E22 100%);"></div>`
+                            }
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <div class="product-title">${p.nombre}</div>
+                                <div class="product-price-tag">${getDisplayPrice(p)}</div>
+                            </div>
+                            <button class="btn-add-modern" onclick="event.stopPropagation(); window.addProduct(${pString})">
+                                AGREGAR <i class="fas fa-plus-circle ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+            `}).join('');
+
+            function agregarAlCarrito(id) {
+                //  Find index  existing product in the cart
+                const productIndex = carrito.findIndex(item => item.productoId === id);
+                if (productIndex !== -1) {
+                    // Product exists
+                    carrito[productIndex].cantidad++;
+                } else {
+                    // New product
+                    const product = menuData.find(item => item.id === id);
+                    if (!product) return console.warn("Producto no encontrado en menú");
+                    carrito.push({ ...product, cantidad: 1 });
+                }
+                // Actualiza UI
+                updateCartUI();
+                // Actualiza Local Storage
+                saveCart();
+            }
+            
+            
+            // Agregar Título y Botones al contenedor
+            container.innerHTML = `<h2 class="w-100 text-center text-white mb-4">MENÚ</h2>` + container.innerHTML + `
+                <div class="w-100 d-flex justify-content-center flex-wrap gap-3 mt-4">
+                    <button id="pedir-btn" onclick="window.openCartModal()">PEDIR</button>
+                    <button id="cancel-btn" onclick="window.cancelarPedido()">Cancelar</button>
+                </div>
+            `;
+        }
+
+        function getDisplayPrice(p) {
+            if (p.precios && (p.precios['1'] || p.precios['1'] === 0)) {
+                return `1x$${p.precios['1']} | 2x$${p.precios['2']} | 3x$${p.precios['3']}`;
+            }
+            return `$${p.precioUnitario}`;
+        }
+
+        function updateStatusUI(status, pedidoData = null) {
+            const txt = document.getElementById('track-status-text');
+            const msg = document.getElementById('track-msg');
+            const bar = document.getElementById('status-bar');
+            
+            txt.className = 'status-display';
+
+            // Mapeo de estados a información visual
+            const estadosInfo = {
+                'PENDING_PAYMENT': {
+                    texto: '💰 RECIBIDO',
+                    mensaje: '¡Pedido recibido! Pasa a pagar a caja para continuar.',
+                    progreso: 20,
+                    clase: 'status-IN_KITCHEN',
+                    colorBarra: 'bg-warning'
+                },
+                'IN_KITCHEN': {
+                    texto: '🍳 EN COCINA',
+                    mensaje: 'Tu pedido ha sido pagado y enviado a cocina.',
+                    progreso: 40,
+                    clase: 'status-PREPARING',
+                    colorBarra: 'bg-info'
+                },
+                'PREPARING': {
+                    texto: '👨‍🍳 PREPARANDO',
+                    mensaje: 'Estamos preparando tus alimentos con mucho cuidado...',
+                    progreso: 70,
+                    clase: 'status-PREPARING',
+                    colorBarra: 'bg-primary'
+                },
+                'READY': {
+                    texto: '✅ LISTO',
+                    mensaje: '¡Tu pedido está listo! Pasa a recogerlo.',
+                    progreso: 95,
+                    clase: 'status-READY',
+                    colorBarra: 'bg-success',
+                    sonido: true
+                },
+                'COMPLETED': {
+                    texto: '📦 ENTREGADO',
+                    mensaje: '¡Gracias por tu compra! Esperamos verte pronto.',
+                    progreso: 100,
+                    clase: 'status-READY',
+                    colorBarra: 'bg-success',
+                    recargar: true
+                }
+            };
+
+            const info = estadosInfo[status] || estadosInfo['PENDING_PAYMENT'];
+            
+            // Actualizar UI
+            txt.innerText = info.texto;
+            txt.classList.add(info.clase);
+            msg.innerText = info.mensaje;
+            bar.style.width = info.progreso + '%';
+            bar.className = 'progress-bar ' + info.colorBarra;
+
+            // Reproducir sonido si está listo
+            if (info.sonido) {
+                try { 
+                    new Audio('https://actions.google.com/sounds/v1/cartoon/pop.ogg').play().catch(e=>{}); 
+                } catch(e){}
+            }
+
+            // Recargar página si está completado
+            if (info.recargar) {
+                setTimeout(() => {
+                    localStorage.removeItem('lastOrderId');
+                    location.reload();
+                }, 5000);
+            }
+
+            // Log para debugging
+            console.log(`📊 Estado actualizado: ${status} (${info.texto})`);
+        }
+
+        // --- INICIO ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Verificar si venimos de confirmar pedido
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('track') === 'true') {
+                const lastId = localStorage.getItem('lastOrderId');
+                if (lastId) {
+                    myOrderId = parseInt(lastId);
+                    document.getElementById('track-order-id').innerText = `#${myOrderId}`;
+                    updateStatusUI('PENDING_PAYMENT');
+                    window.goToStep(4); // Ir directo a status
+                    return;
+                }
+            }
+
+            // Recuperar nombre del cliente
+            const savedName = localStorage.getItem('customerName');
+            const savedService = localStorage.getItem('serviceType');
+            
+            if (savedName) {
+                const nameInput = document.getElementById('client-name');
+                if (nameInput) nameInput.value = savedName;
+                window.goToStep(2);
+                
+                // Si ya hay servicio seleccionado, ir al menú
+                if (savedService) {
+                    currentOrder.tipo = savedService;
+                    const infoEl = document.getElementById('order-info');
+                    if(infoEl) infoEl.innerText = `${savedName} • ${savedService}`;
+                    window.goToStep(3);
+                }
+            }
+
+            // Cargar carrito guardado
+            loadCartFromStorage();
+
+            // Cargar menú
+            fetch('/api/products')
+                .then(res => res.json())
+                .then(data => {
+                    // Aplanar estructura
+                    menuData = [...(data.hamburguesas||[]), ...(data.extras||[]), ...(data.hotdogs||[]), ...(data.bebidas||[])];
+                    renderMenu(menuData);
+                    updateCart(); // Recalcular totales una vez cargado el menú
+                })
+                .catch(err => {
+                    console.error(err);
+                    document.getElementById('menu-grid').innerHTML = '<div class="col-12 text-center text-white">Error conectando con servidor.</div>';
+                });
+
+            // Listeners de Socket - Actualizaciones en tiempo real
+            if(socket) {
+                socket.on('actualizacion-pedido', (pedido) => {
+                    if (myOrderId && pedido.numeroOrden === myOrderId) {
+                        console.log('🔔 Actualización recibida:', pedido);
+                        updateStatusUI(pedido.status, pedido);
+                        
+                        // Mostrar notificación visual si el navegador lo soporta
+                        if ('Notification' in window && Notification.permission === 'granted') {
+                            const estadosLegibles = {
+                                'PENDING_PAYMENT': 'Recibido',
+                                'IN_KITCHEN': 'En Cocina',
+                                'PREPARING': 'Preparando',
+                                'READY': 'Listo',
+                                'COMPLETED': 'Entregado'
+                            };
+                            
+                            new Notification('Momoy\'s Burger', {
+                                body: `Tu pedido #${myOrderId} está ${estadosLegibles[pedido.status]}`,
+                                icon: '/favicon.ico'
+                            });
+                        }
+                    }
+                });
+                
+                // Solicitar permisos de notificación al cargar
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+            }
+        });
+    </script>
+
+<!-- PANEL LATERAL -->
+<div id="carritoPanel" class="carrito-panel">
+  <div class="carrito-header">
+    <h3>🛒 Tu Pedido</h3>
+    <button onclick="cerrarCarrito()">✖</button>
+  </div>
+
+  <div id="carritoContenido" class="carrito-contenido"></div>
+
+  <div class="carrito-footer">
+    <h4>Total: $<span id="totalCarrito">0</span></h4>
+    <button onclick="confirmarPedido()" class="btn-confirmar">
+      Confirmar Pedido
+    </button>
+  </div>
+</div>
+
+<script src="carrito.js"></script>
+</body>
+</html>
